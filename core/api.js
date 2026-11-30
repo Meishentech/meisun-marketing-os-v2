@@ -247,10 +247,15 @@ async function updateCurrentUserPassword(password) {
 }
 
 async function markPasswordChanged(email) {
-  return api("PATCH", `app_user_access?email=eq.${encodeURIComponent(email)}`, {
+  // The authenticated role has column-level SELECT grants, not SELECT *.
+  const rows = await api("PATCH", `app_user_access?select=email,must_change_password&email=eq.${encodeURIComponent(email)}`, {
     must_change_password: false,
     updated_at: new Date().toISOString(),
   });
+  if (!Array.isArray(rows) || rows.length !== 1 || rows[0].email !== email || rows[0].must_change_password !== false) {
+    throw new Error("密碼已更新，但帳號狀態尚未同步，請聯絡管理人員。");
+  }
+  return rows;
 }
 
 function applyRecoverySessionFromUrl() {
